@@ -10,11 +10,7 @@ import {
   validateCryptoConfiguration,
 } from "../services/crypto";
 
-import {
-  getDb,
-  initDb,
-  withTransaction,
-} from "../db";
+import { getDb, initDb, withTransaction } from "../db";
 
 /* =========================================================
    TIPOS
@@ -77,9 +73,7 @@ function normalizeApoderadoName(value: unknown): string {
     .toLowerCase();
 
   if (!normalized) {
-    throw new Error(
-      "El nombre del apoderado no puede estar vacío."
-    );
+    throw new Error("El nombre del apoderado no puede estar vacío.");
   }
 
   return normalized;
@@ -89,34 +83,18 @@ function normalizeApoderadoName(value: unknown): string {
    DETECCIÓN DE DATOS
 ========================================================= */
 
-function rowHasSensitiveSource(
-  row: ApoderadoAuthMigrationRow
-): boolean {
-  return (
-    hasValue(row.rut_apoderado) ||
-    hasValue(row.nombre_apoderado)
-  );
+function rowHasSensitiveSource(row: ApoderadoAuthMigrationRow): boolean {
+  return hasValue(row.rut_apoderado) || hasValue(row.nombre_apoderado);
 }
 
-function rowNeedsMigration(
-  row: ApoderadoAuthMigrationRow
-): boolean {
-  if (
-    hasValue(row.rut_apoderado) &&
-    (
-      targetMissing(row.rut_apoderado_enc) ||
-      targetMissing(row.rut_apoderado_idx)
-    )
-  ) {
+function rowNeedsMigration(row: ApoderadoAuthMigrationRow): boolean {
+  if (hasValue(row.rut_apoderado) && (targetMissing(row.rut_apoderado_enc) || targetMissing(row.rut_apoderado_idx))) {
     return true;
   }
 
   if (
     hasValue(row.nombre_apoderado) &&
-    (
-      targetMissing(row.nombre_apoderado_enc) ||
-      targetMissing(row.nombre_apoderado_idx)
-    )
+    (targetMissing(row.nombre_apoderado_enc) || targetMissing(row.nombre_apoderado_idx))
   ) {
     return true;
   }
@@ -133,26 +111,19 @@ function rowNeedsMigration(
  *
  * password_hash NO se selecciona ni se toca.
  */
-function validateRowsBeforeMigration(
-  rows: ApoderadoAuthMigrationRow[]
-): void {
+function validateRowsBeforeMigration(rows: ApoderadoAuthMigrationRow[]): void {
   for (const row of rows) {
     try {
       if (hasValue(row.rut_apoderado)) {
-        normalizeRut(
-          row.rut_apoderado
-        );
+        normalizeRut(row.rut_apoderado);
       }
 
       if (hasValue(row.nombre_apoderado)) {
-        normalizeApoderadoName(
-          row.nombre_apoderado
-        );
+        normalizeApoderadoName(row.nombre_apoderado);
       }
     } catch {
       throw new Error(
-        `Validación fallida en apoderado_id=${row.apoderado_id}. ` +
-        "Revisa rut_apoderado o nombre_apoderado."
+        `Validación fallida en apoderado_id=${row.apoderado_id}. ` + "Revisa rut_apoderado o nombre_apoderado."
       );
     }
   }
@@ -162,50 +133,28 @@ function validateRowsBeforeMigration(
    CONSTRUCCIÓN DE UPDATE
 ========================================================= */
 
-function buildMigrationUpdate(
-  row: ApoderadoAuthMigrationRow
-): {
+function buildMigrationUpdate(row: ApoderadoAuthMigrationRow): {
   assignments: string[];
-  values: unknown[];
+  values: any[];
 } {
   const assignments: string[] = [];
-  const values: unknown[] = [];
+  const values: any[] = [];
 
   /* -------------------------------------------------------
      RUT
   ------------------------------------------------------- */
 
   if (hasValue(row.rut_apoderado)) {
-    if (
-      targetMissing(
-        row.rut_apoderado_enc
-      )
-    ) {
-      assignments.push(
-        "rut_apoderado_enc = ?"
-      );
+    if (targetMissing(row.rut_apoderado_enc)) {
+      assignments.push("rut_apoderado_enc = ?");
 
-      values.push(
-        encryptRut(
-          row.rut_apoderado
-        )
-      );
+      values.push(encryptRut(row.rut_apoderado));
     }
 
-    if (
-      targetMissing(
-        row.rut_apoderado_idx
-      )
-    ) {
-      assignments.push(
-        "rut_apoderado_idx = ?"
-      );
+    if (targetMissing(row.rut_apoderado_idx)) {
+      assignments.push("rut_apoderado_idx = ?");
 
-      values.push(
-        rutBlindIndex(
-          row.rut_apoderado
-        )
-      );
+      values.push(rutBlindIndex(row.rut_apoderado));
     }
   }
 
@@ -214,40 +163,16 @@ function buildMigrationUpdate(
   ------------------------------------------------------- */
 
   if (hasValue(row.nombre_apoderado)) {
-    if (
-      targetMissing(
-        row.nombre_apoderado_enc
-      )
-    ) {
-      assignments.push(
-        "nombre_apoderado_enc = ?"
-      );
+    if (targetMissing(row.nombre_apoderado_enc)) {
+      assignments.push("nombre_apoderado_enc = ?");
 
-      values.push(
-        encryptNullable(
-          String(
-            row.nombre_apoderado
-          ).trim()
-        )
-      );
+      values.push(encryptNullable(String(row.nombre_apoderado).trim()));
     }
 
-    if (
-      targetMissing(
-        row.nombre_apoderado_idx
-      )
-    ) {
-      assignments.push(
-        "nombre_apoderado_idx = ?"
-      );
+    if (targetMissing(row.nombre_apoderado_idx)) {
+      assignments.push("nombre_apoderado_idx = ?");
 
-      values.push(
-        blindIndex(
-          normalizeApoderadoName(
-            row.nombre_apoderado
-          )
-        )
-      );
+      values.push(blindIndex(normalizeApoderadoName(row.nombre_apoderado)));
     }
   }
 
@@ -290,12 +215,9 @@ async function migrate(): Promise<MigrationStats> {
     `
   );
 
-  const rows =
-    rawRows as ApoderadoAuthMigrationRow[];
+  const rows = rawRows as ApoderadoAuthMigrationRow[];
 
-  validateRowsBeforeMigration(
-    rows
-  );
+  validateRowsBeforeMigration(rows);
 
   const stats: MigrationStats = {
     total: rows.length,
@@ -304,47 +226,28 @@ async function migrate(): Promise<MigrationStats> {
     withoutSensitiveData: 0,
   };
 
-  await withTransaction(
-    async (conn) => {
-      for (const row of rows) {
-        if (
-          !rowHasSensitiveSource(
-            row
-          )
-        ) {
-          stats.withoutSensitiveData += 1;
-          continue;
-        }
+  await withTransaction(async (conn) => {
+    for (const row of rows) {
+      if (!rowHasSensitiveSource(row)) {
+        stats.withoutSensitiveData += 1;
+        continue;
+      }
 
-        if (
-          !rowNeedsMigration(
-            row
-          )
-        ) {
-          stats.alreadyMigrated += 1;
-          continue;
-        }
+      if (!rowNeedsMigration(row)) {
+        stats.alreadyMigrated += 1;
+        continue;
+      }
 
-        const {
-          assignments,
-          values,
-        } =
-          buildMigrationUpdate(
-            row
-          );
+      const { assignments, values } = buildMigrationUpdate(row);
 
-        if (
-          assignments.length === 0
-        ) {
-          stats.alreadyMigrated += 1;
-          continue;
-        }
+      if (assignments.length === 0) {
+        stats.alreadyMigrated += 1;
+        continue;
+      }
 
-        values.push(
-          row.apoderado_id
-        );
+      values.push(row.apoderado_id);
 
-        const sql = `
+      const sql = `
           UPDATE apoderados_auth
           SET
             ${assignments.join(",\n            ")}
@@ -352,27 +255,15 @@ async function migrate(): Promise<MigrationStats> {
           LIMIT 1
         `;
 
-        const [result]: any =
-          await conn.execute(
-            sql,
-            values
-          );
+      const [result]: any = await conn.execute(sql, values as any[]);
 
-        if (
-          Number(
-            result?.affectedRows ??
-              0
-          ) !== 1
-        ) {
-          throw new Error(
-            `La migración no pudo actualizar correctamente apoderado_id=${row.apoderado_id}.`
-          );
-        }
-
-        stats.updated += 1;
+      if (Number(result?.affectedRows ?? 0) !== 1) {
+        throw new Error(`La migración no pudo actualizar correctamente apoderado_id=${row.apoderado_id}.`);
       }
+
+      stats.updated += 1;
     }
-  );
+  });
 
   return stats;
 }
@@ -384,9 +275,8 @@ async function migrate(): Promise<MigrationStats> {
 async function validateMigrationResult(): Promise<void> {
   const db = getDb();
 
-  const [rows]: any =
-    await db.query(
-      `
+  const [rows]: any = await db.query(
+    `
         SELECT
           COUNT(*) AS total,
 
@@ -410,30 +300,16 @@ async function validateMigrationResult(): Promise<void> {
 
         FROM apoderados_auth
       `
-    );
+  );
 
-  const result =
-    rows?.[0] ?? {};
+  const result = rows?.[0] ?? {};
 
-  const rutPendiente =
-    Number(
-      result.rut_pendiente ??
-        0
-    );
+  const rutPendiente = Number(result.rut_pendiente ?? 0);
 
-  const nombrePendiente =
-    Number(
-      result.nombre_pendiente ??
-        0
-    );
+  const nombrePendiente = Number(result.nombre_pendiente ?? 0);
 
-  if (
-    rutPendiente > 0 ||
-    nombrePendiente > 0
-  ) {
-    throw new Error(
-      "La validación posterior detectó apoderados con datos sensibles pendientes de migrar."
-    );
+  if (rutPendiente > 0 || nombrePendiente > 0) {
+    throw new Error("La validación posterior detectó apoderados con datos sensibles pendientes de migrar.");
   }
 }
 
@@ -448,9 +324,8 @@ async function validateBlindIndexDuplicates(): Promise<void> {
      RUT
   ------------------------------------------------------- */
 
-  const [rutRows]: any =
-    await db.query(
-      `
+  const [rutRows]: any = await db.query(
+    `
         SELECT
           rut_apoderado_idx,
           COUNT(*) AS cantidad
@@ -459,24 +334,18 @@ async function validateBlindIndexDuplicates(): Promise<void> {
         GROUP BY rut_apoderado_idx
         HAVING COUNT(*) > 1
       `
-    );
+  );
 
-  if (
-    Array.isArray(rutRows) &&
-    rutRows.length > 0
-  ) {
-    throw new Error(
-      "Se detectaron RUT de apoderados duplicados en rut_apoderado_idx."
-    );
+  if (Array.isArray(rutRows) && rutRows.length > 0) {
+    throw new Error("Se detectaron RUT de apoderados duplicados en rut_apoderado_idx.");
   }
 
   /* -------------------------------------------------------
      NOMBRE
   ------------------------------------------------------- */
 
-  const [nombreRows]: any =
-    await db.query(
-      `
+  const [nombreRows]: any = await db.query(
+    `
         SELECT
           nombre_apoderado_idx,
           COUNT(*) AS cantidad
@@ -485,7 +354,7 @@ async function validateBlindIndexDuplicates(): Promise<void> {
         GROUP BY nombre_apoderado_idx
         HAVING COUNT(*) > 1
       `
-    );
+  );
 
   /*
    * OJO:
@@ -506,104 +375,59 @@ async function validateBlindIndexDuplicates(): Promise<void> {
 
 async function main(): Promise<void> {
   console.log("");
-  console.log(
-    "============================================"
-  );
-  console.log(
-    " WELI - MIGRACIÓN CIFRADA APODERADOS_AUTH"
-  );
-  console.log(
-    "============================================"
-  );
+  console.log("============================================");
+  console.log(" WELI - MIGRACIÓN CIFRADA APODERADOS_AUTH");
+  console.log("============================================");
   console.log("");
 
   validateCryptoConfiguration();
 
-  console.log(
-    "✅ Configuración criptográfica válida."
-  );
+  console.log("✅ Configuración criptográfica válida.");
 
   cryptoSelfTest();
 
-  console.log(
-    "✅ Self-test criptográfico correcto."
-  );
+  console.log("✅ Self-test criptográfico correcto.");
 
-  console.log(
-    "🔎 Validando apoderados existentes..."
-  );
+  console.log("🔎 Validando apoderados existentes...");
 
-  const stats =
-    await migrate();
+  const stats = await migrate();
 
-  console.log(
-    "🔎 Validando resultado de la migración..."
-  );
+  console.log("🔎 Validando resultado de la migración...");
 
   await validateMigrationResult();
 
-  console.log(
-    "✅ Columnas cifradas e índices verificados."
-  );
+  console.log("✅ Columnas cifradas e índices verificados.");
 
-  console.log(
-    "🔎 Verificando blind index de RUT..."
-  );
+  console.log("🔎 Verificando blind index de RUT...");
 
   await validateBlindIndexDuplicates();
 
-  console.log(
-    "✅ Blind index de RUT sin duplicados."
-  );
+  console.log("✅ Blind index de RUT sin duplicados.");
 
   console.log("");
-  console.log(
-    "============================================"
-  );
-  console.log(
-    " MIGRACIÓN FINALIZADA"
-  );
-  console.log(
-    "============================================"
-  );
+  console.log("============================================");
+  console.log(" MIGRACIÓN FINALIZADA");
+  console.log("============================================");
 
-  console.log(
-    `Apoderados revisados:       ${stats.total}`
-  );
+  console.log(`Apoderados revisados:       ${stats.total}`);
 
-  console.log(
-    `Apoderados migrados:        ${stats.updated}`
-  );
+  console.log(`Apoderados migrados:        ${stats.updated}`);
 
-  console.log(
-    `Ya migrados previamente:    ${stats.alreadyMigrated}`
-  );
+  console.log(`Ya migrados previamente:    ${stats.alreadyMigrated}`);
 
-  console.log(
-    `Sin datos para proteger:     ${stats.withoutSensitiveData}`
-  );
+  console.log(`Sin datos para proteger:     ${stats.withoutSensitiveData}`);
 
   console.log("");
 
-  console.log(
-    "✅ rut_apoderado quedó cifrado e indexado."
-  );
+  console.log("✅ rut_apoderado quedó cifrado e indexado.");
 
-  console.log(
-    "✅ nombre_apoderado quedó cifrado e indexado."
-  );
+  console.log("✅ nombre_apoderado quedó cifrado e indexado.");
 
-  console.log(
-    "✅ password_hash NO fue leído, modificado ni cifrado."
-  );
+  console.log("✅ password_hash NO fue leído, modificado ni cifrado.");
 
-  console.log(
-    "✅ must_change_password, estado_id y fechas permanecieron intactos."
-  );
+  console.log("✅ must_change_password, estado_id y fechas permanecieron intactos.");
 
-  console.log(
-    "✅ Las columnas originales siguen disponibles durante la fase dual."
-  );
+  console.log("✅ Las columnas originales siguen disponibles durante la fase dual.");
 
   console.log("");
 }
@@ -615,48 +439,31 @@ async function main(): Promise<void> {
 main()
   .catch((error) => {
     console.error("");
-    console.error(
-      "============================================"
-    );
-    console.error(
-      " MIGRACIÓN ABORTADA"
-    );
-    console.error(
-      "============================================"
-    );
+    console.error("============================================");
+    console.error(" MIGRACIÓN ABORTADA");
+    console.error("============================================");
 
-    if (
-      error instanceof Error
-    ) {
-      console.error(
-        error.message
-      );
+    if (error instanceof Error) {
+      console.error(error.message);
     } else {
-      console.error(
-        "Se produjo un error desconocido."
-      );
+      console.error("Se produjo un error desconocido.");
     }
 
     console.error("");
 
-    console.error(
-      "❌ Si había una transacción activa, WELI ejecutó ROLLBACK."
-    );
+    console.error("❌ Si había una transacción activa, WELI ejecutó ROLLBACK.");
 
     process.exitCode = 1;
   })
-  .finally(
-    async () => {
-      try {
-        const db =
-          getDb();
+  .finally(async () => {
+    try {
+      const db = getDb();
 
-        await db.end();
-      } catch {
-        /*
-         * Si initDb nunca terminó,
-         * no existe pool que cerrar.
-         */
-      }
+      await db.end();
+    } catch {
+      /*
+       * Si initDb nunca terminó,
+       * no existe pool que cerrar.
+       */
     }
-  );
+  });

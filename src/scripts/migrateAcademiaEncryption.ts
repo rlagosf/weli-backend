@@ -198,10 +198,10 @@ function validateRowsBeforeMigration(rows: AcademiaMigrationRow[]): void {
  */
 function buildMigrationUpdate(row: AcademiaMigrationRow): {
   assignments: string[];
-  values: unknown[];
+  values: any[];
 } {
   const assignments: string[] = [];
-  const values: unknown[] = [];
+  const values: any[] = [];
 
   /* -------------------------------------------------------
      NOMBRE
@@ -461,9 +461,13 @@ async function validateNameIndexes(): Promise<void> {
         SELECT
           nombre_idx,
           COUNT(*) AS cantidad
+
         FROM academias
+
         WHERE nombre_idx IS NOT NULL
+
         GROUP BY nombre_idx
+
         HAVING COUNT(*) > 1
       `
   );

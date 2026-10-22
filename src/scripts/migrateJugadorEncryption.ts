@@ -9,7 +9,11 @@ import {
   validateCryptoConfiguration,
 } from "../services/crypto";
 
-import { getDb, initDb, withTransaction } from "../db";
+import {
+  getDb,
+  initDb,
+  withTransaction,
+} from "../db";
 
 /* =========================================================
    TIPOS
@@ -64,15 +68,26 @@ type MigrationStats = {
    HELPERS
 ========================================================= */
 
-function hasValue(value: unknown): boolean {
-  if (value === null || value === undefined) {
+function hasValue(
+  value: unknown
+): boolean {
+  if (
+    value === null ||
+    value === undefined
+  ) {
     return false;
   }
 
-  return String(value).trim().length > 0;
+  return (
+    String(value)
+      .trim()
+      .length > 0
+  );
 }
 
-function targetMissing(value: unknown): boolean {
+function targetMissing(
+  value: unknown
+): boolean {
   return !hasValue(value);
 }
 
@@ -80,62 +95,158 @@ function targetMissing(value: unknown): boolean {
  * Solamente para decidir si una fila tiene algo que migrar.
  * No imprime ni devuelve PII.
  */
-function rowHasSensitiveSource(row: JugadorMigrationRow): boolean {
+function rowHasSensitiveSource(
+  row: JugadorMigrationRow
+): boolean {
   return (
-    hasValue(row.nombre_jugador) ||
+    hasValue(
+      row.nombre_jugador
+    ) ||
     row.rut_jugador !== null ||
-    hasValue(row.fecha_nacimiento) ||
-    hasValue(row.telefono) ||
-    hasValue(row.email) ||
-    hasValue(row.direccion) ||
-    hasValue(row.nombre_apoderado) ||
+    hasValue(
+      row.fecha_nacimiento
+    ) ||
+    hasValue(
+      row.telefono
+    ) ||
+    hasValue(
+      row.email
+    ) ||
+    hasValue(
+      row.direccion
+    ) ||
+    hasValue(
+      row.nombre_apoderado
+    ) ||
     row.rut_apoderado !== null ||
-    hasValue(row.telefono_apoderado) ||
-    hasValue(row.observaciones)
+    hasValue(
+      row.telefono_apoderado
+    ) ||
+    hasValue(
+      row.observaciones
+    )
   );
 }
 
 /**
  * Determina si existe al menos un campo pendiente de migración.
  */
-function rowNeedsMigration(row: JugadorMigrationRow): boolean {
-  if (hasValue(row.nombre_jugador) && targetMissing(row.nombre_jugador_enc)) {
+function rowNeedsMigration(
+  row: JugadorMigrationRow
+): boolean {
+  if (
+    hasValue(
+      row.nombre_jugador
+    ) &&
+    targetMissing(
+      row.nombre_jugador_enc
+    )
+  ) {
     return true;
   }
 
-  if (row.rut_jugador !== null && (targetMissing(row.rut_jugador_enc) || targetMissing(row.rut_jugador_idx))) {
+  if (
+    row.rut_jugador !== null &&
+    (
+      targetMissing(
+        row.rut_jugador_enc
+      ) ||
+      targetMissing(
+        row.rut_jugador_idx
+      )
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.fecha_nacimiento) && targetMissing(row.fecha_nacimiento_enc)) {
+  if (
+    hasValue(
+      row.fecha_nacimiento
+    ) &&
+    targetMissing(
+      row.fecha_nacimiento_enc
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.telefono) && targetMissing(row.telefono_enc)) {
+  if (
+    hasValue(
+      row.telefono
+    ) &&
+    targetMissing(
+      row.telefono_enc
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.email) && targetMissing(row.email_enc)) {
+  if (
+    hasValue(
+      row.email
+    ) &&
+    targetMissing(
+      row.email_enc
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.direccion) && targetMissing(row.direccion_enc)) {
+  if (
+    hasValue(
+      row.direccion
+    ) &&
+    targetMissing(
+      row.direccion_enc
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.nombre_apoderado) && targetMissing(row.nombre_apoderado_enc)) {
+  if (
+    hasValue(
+      row.nombre_apoderado
+    ) &&
+    targetMissing(
+      row.nombre_apoderado_enc
+    )
+  ) {
     return true;
   }
 
-  if (row.rut_apoderado !== null && (targetMissing(row.rut_apoderado_enc) || targetMissing(row.rut_apoderado_idx))) {
+  if (
+    row.rut_apoderado !== null &&
+    (
+      targetMissing(
+        row.rut_apoderado_enc
+      ) ||
+      targetMissing(
+        row.rut_apoderado_idx
+      )
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.telefono_apoderado) && targetMissing(row.telefono_apoderado_enc)) {
+  if (
+    hasValue(
+      row.telefono_apoderado
+    ) &&
+    targetMissing(
+      row.telefono_apoderado_enc
+    )
+  ) {
     return true;
   }
 
-  if (hasValue(row.observaciones) && targetMissing(row.observaciones_enc)) {
+  if (
+    hasValue(
+      row.observaciones
+    ) &&
+    targetMissing(
+      row.observaciones_enc
+    )
+  ) {
     return true;
   }
 
@@ -155,19 +266,30 @@ function rowNeedsMigration(row: JugadorMigrationRow): boolean {
  *
  * Si existe una anomalía, aborta TODA la migración.
  */
-function validateRowsBeforeMigration(rows: JugadorMigrationRow[]): void {
+function validateRowsBeforeMigration(
+  rows: JugadorMigrationRow[]
+): void {
   for (const row of rows) {
     try {
-      if (row.rut_jugador !== null) {
-        normalizeRut(row.rut_jugador);
+      if (
+        row.rut_jugador !== null
+      ) {
+        normalizeRut(
+          row.rut_jugador
+        );
       }
 
-      if (row.rut_apoderado !== null) {
-        normalizeRut(row.rut_apoderado);
+      if (
+        row.rut_apoderado !== null
+      ) {
+        normalizeRut(
+          row.rut_apoderado
+        );
       }
     } catch {
       throw new Error(
-        `Validación fallida en jugador id=${row.id}. ` + "Existe un RUT que no cumple la regla de 7 u 8 dígitos sin DV."
+        `Validación fallida en jugador id=${row.id}. ` +
+          "Existe un RUT que no cumple la regla de 7 u 8 dígitos sin DV."
       );
     }
   }
@@ -185,88 +307,250 @@ function validateRowsBeforeMigration(rows: JugadorMigrationRow[]): void {
  *
  * Los valores siempre se envían mediante placeholders (?).
  */
-function buildMigrationUpdate(row: JugadorMigrationRow): {
+function buildMigrationUpdate(
+  row: JugadorMigrationRow
+): {
   assignments: string[];
-  values: unknown[];
+  values: any[];
 } {
   const assignments: string[] = [];
-  const values: unknown[] = [];
+  const values: any[] = [];
 
   /* -------------------------------------------------------
      JUGADOR
   ------------------------------------------------------- */
 
-  if (hasValue(row.nombre_jugador) && targetMissing(row.nombre_jugador_enc)) {
-    assignments.push("nombre_jugador_enc = ?");
-    values.push(encryptNullable(row.nombre_jugador));
+  if (
+    hasValue(
+      row.nombre_jugador
+    ) &&
+    targetMissing(
+      row.nombre_jugador_enc
+    )
+  ) {
+    assignments.push(
+      "nombre_jugador_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.nombre_jugador
+      )
+    );
   }
 
-  if (row.rut_jugador !== null) {
+  if (
+    row.rut_jugador !== null
+  ) {
     /*
      * Enc e índice se manejan separadamente para soportar
      * una eventual migración previa incompleta.
      */
 
-    if (targetMissing(row.rut_jugador_enc)) {
-      assignments.push("rut_jugador_enc = ?");
-      values.push(encryptRut(row.rut_jugador));
+    if (
+      targetMissing(
+        row.rut_jugador_enc
+      )
+    ) {
+      assignments.push(
+        "rut_jugador_enc = ?"
+      );
+
+      values.push(
+        encryptRut(
+          row.rut_jugador
+        )
+      );
     }
 
-    if (targetMissing(row.rut_jugador_idx)) {
-      assignments.push("rut_jugador_idx = ?");
-      values.push(rutBlindIndex(row.rut_jugador));
+    if (
+      targetMissing(
+        row.rut_jugador_idx
+      )
+    ) {
+      assignments.push(
+        "rut_jugador_idx = ?"
+      );
+
+      values.push(
+        rutBlindIndex(
+          row.rut_jugador
+        )
+      );
     }
   }
 
-  if (hasValue(row.fecha_nacimiento) && targetMissing(row.fecha_nacimiento_enc)) {
-    assignments.push("fecha_nacimiento_enc = ?");
-    values.push(encryptNullable(row.fecha_nacimiento));
+  if (
+    hasValue(
+      row.fecha_nacimiento
+    ) &&
+    targetMissing(
+      row.fecha_nacimiento_enc
+    )
+  ) {
+    assignments.push(
+      "fecha_nacimiento_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.fecha_nacimiento
+      )
+    );
   }
 
-  if (hasValue(row.telefono) && targetMissing(row.telefono_enc)) {
-    assignments.push("telefono_enc = ?");
-    values.push(encryptNullable(row.telefono));
+  if (
+    hasValue(
+      row.telefono
+    ) &&
+    targetMissing(
+      row.telefono_enc
+    )
+  ) {
+    assignments.push(
+      "telefono_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.telefono
+      )
+    );
   }
 
-  if (hasValue(row.email) && targetMissing(row.email_enc)) {
-    assignments.push("email_enc = ?");
-    values.push(encryptNullable(row.email));
+  if (
+    hasValue(
+      row.email
+    ) &&
+    targetMissing(
+      row.email_enc
+    )
+  ) {
+    assignments.push(
+      "email_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.email
+      )
+    );
   }
 
-  if (hasValue(row.direccion) && targetMissing(row.direccion_enc)) {
-    assignments.push("direccion_enc = ?");
-    values.push(encryptNullable(row.direccion));
+  if (
+    hasValue(
+      row.direccion
+    ) &&
+    targetMissing(
+      row.direccion_enc
+    )
+  ) {
+    assignments.push(
+      "direccion_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.direccion
+      )
+    );
   }
 
   /* -------------------------------------------------------
      APODERADO
   ------------------------------------------------------- */
 
-  if (hasValue(row.nombre_apoderado) && targetMissing(row.nombre_apoderado_enc)) {
-    assignments.push("nombre_apoderado_enc = ?");
-    values.push(encryptNullable(row.nombre_apoderado));
+  if (
+    hasValue(
+      row.nombre_apoderado
+    ) &&
+    targetMissing(
+      row.nombre_apoderado_enc
+    )
+  ) {
+    assignments.push(
+      "nombre_apoderado_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.nombre_apoderado
+      )
+    );
   }
 
-  if (row.rut_apoderado !== null) {
-    if (targetMissing(row.rut_apoderado_enc)) {
-      assignments.push("rut_apoderado_enc = ?");
-      values.push(encryptRut(row.rut_apoderado));
+  if (
+    row.rut_apoderado !== null
+  ) {
+    if (
+      targetMissing(
+        row.rut_apoderado_enc
+      )
+    ) {
+      assignments.push(
+        "rut_apoderado_enc = ?"
+      );
+
+      values.push(
+        encryptRut(
+          row.rut_apoderado
+        )
+      );
     }
 
-    if (targetMissing(row.rut_apoderado_idx)) {
-      assignments.push("rut_apoderado_idx = ?");
-      values.push(rutBlindIndex(row.rut_apoderado));
+    if (
+      targetMissing(
+        row.rut_apoderado_idx
+      )
+    ) {
+      assignments.push(
+        "rut_apoderado_idx = ?"
+      );
+
+      values.push(
+        rutBlindIndex(
+          row.rut_apoderado
+        )
+      );
     }
   }
 
-  if (hasValue(row.telefono_apoderado) && targetMissing(row.telefono_apoderado_enc)) {
-    assignments.push("telefono_apoderado_enc = ?");
-    values.push(encryptNullable(row.telefono_apoderado));
+  if (
+    hasValue(
+      row.telefono_apoderado
+    ) &&
+    targetMissing(
+      row.telefono_apoderado_enc
+    )
+  ) {
+    assignments.push(
+      "telefono_apoderado_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.telefono_apoderado
+      )
+    );
   }
 
-  if (hasValue(row.observaciones) && targetMissing(row.observaciones_enc)) {
-    assignments.push("observaciones_enc = ?");
-    values.push(encryptNullable(row.observaciones));
+  if (
+    hasValue(
+      row.observaciones
+    ) &&
+    targetMissing(
+      row.observaciones_enc
+    )
+  ) {
+    assignments.push(
+      "observaciones_enc = ?"
+    );
+
+    values.push(
+      encryptNullable(
+        row.observaciones
+      )
+    );
   }
 
   return {
@@ -291,57 +575,62 @@ async function migrate(): Promise<MigrationStats> {
    *
    * No se escribe nada todavía.
    */
-  const db = getDb();
+  const db =
+    getDb();
 
-  const [rawRows] = await db.query(
-    `
-      SELECT
-        id,
+  const [rawRows] =
+    await db.query(
+      `
+        SELECT
+          id,
 
-        nombre_jugador,
-        nombre_jugador_enc,
+          nombre_jugador,
+          nombre_jugador_enc,
 
-        rut_jugador,
-        rut_jugador_enc,
-        rut_jugador_idx,
+          rut_jugador,
+          rut_jugador_enc,
+          rut_jugador_idx,
 
-        fecha_nacimiento,
-        fecha_nacimiento_enc,
+          fecha_nacimiento,
+          fecha_nacimiento_enc,
 
-        telefono,
-        telefono_enc,
+          telefono,
+          telefono_enc,
 
-        email,
-        email_enc,
+          email,
+          email_enc,
 
-        direccion,
-        direccion_enc,
+          direccion,
+          direccion_enc,
 
-        nombre_apoderado,
-        nombre_apoderado_enc,
+          nombre_apoderado,
+          nombre_apoderado_enc,
 
-        rut_apoderado,
-        rut_apoderado_enc,
-        rut_apoderado_idx,
+          rut_apoderado,
+          rut_apoderado_enc,
+          rut_apoderado_idx,
 
-        telefono_apoderado,
-        telefono_apoderado_enc,
+          telefono_apoderado,
+          telefono_apoderado_enc,
 
-        observaciones,
-        observaciones_enc
+          observaciones,
+          observaciones_enc
 
-      FROM jugadores
+        FROM jugadores
 
-      ORDER BY id ASC
-    `
-  );
+        ORDER BY id ASC
+      `
+    );
 
-  const rows = rawRows as JugadorMigrationRow[];
+  const rows =
+    rawRows as JugadorMigrationRow[];
 
   /*
    * VALIDACIÓN COMPLETA ANTES DEL PRIMER UPDATE.
    */
-  validateRowsBeforeMigration(rows);
+  validateRowsBeforeMigration(
+    rows
+  );
 
   const stats: MigrationStats = {
     total: rows.length,
@@ -360,48 +649,83 @@ async function migrate(): Promise<MigrationStats> {
    *
    * y ninguna modificación de esta ejecución permanece.
    */
-  await withTransaction(async (conn) => {
-    for (const row of rows) {
-      if (!rowHasSensitiveSource(row)) {
-        stats.withoutSensitiveData += 1;
-        continue;
+  await withTransaction(
+    async (conn) => {
+      for (
+        const row of rows
+      ) {
+        if (
+          !rowHasSensitiveSource(
+            row
+          )
+        ) {
+          stats.withoutSensitiveData += 1;
+          continue;
+        }
+
+        if (
+          !rowNeedsMigration(
+            row
+          )
+        ) {
+          stats.alreadyMigrated += 1;
+          continue;
+        }
+
+        const {
+          assignments,
+          values,
+        } =
+          buildMigrationUpdate(
+            row
+          );
+
+        if (
+          !assignments.length
+        ) {
+          stats.alreadyMigrated += 1;
+          continue;
+        }
+
+        /*
+         * El ID proviene de la consulta SELECT interna.
+         * Aun así se envía como parámetro.
+         */
+        values.push(
+          row.id
+        );
+
+        const sql = `
+          UPDATE jugadores
+          SET
+            ${assignments.join(
+              ",\n            "
+            )}
+          WHERE id = ?
+          LIMIT 1
+        `;
+
+        const [result]: any =
+          await conn.execute(
+            sql,
+            values
+          );
+
+        if (
+          Number(
+            result?.affectedRows ??
+              0
+          ) !== 1
+        ) {
+          throw new Error(
+            `La migración no pudo actualizar correctamente jugador id=${row.id}.`
+          );
+        }
+
+        stats.updated += 1;
       }
-
-      if (!rowNeedsMigration(row)) {
-        stats.alreadyMigrated += 1;
-        continue;
-      }
-
-      const { assignments, values } = buildMigrationUpdate(row);
-
-      if (!assignments.length) {
-        stats.alreadyMigrated += 1;
-        continue;
-      }
-
-      /*
-       * El ID proviene de la consulta SELECT interna.
-       * Aun así se envía como parámetro.
-       */
-      values.push(row.id);
-
-      const sql = `
-        UPDATE jugadores
-        SET
-          ${assignments.join(",\n          ")}
-        WHERE id = ?
-        LIMIT 1
-      `;
-
-      const [result]: any = await conn.execute(sql, values);
-
-      if (Number(result?.affectedRows ?? 0) !== 1) {
-        throw new Error(`La migración no pudo actualizar correctamente jugador id=${row.id}.`);
-      }
-
-      stats.updated += 1;
     }
-  });
+  );
 
   return stats;
 }
@@ -412,9 +736,15 @@ async function migrate(): Promise<MigrationStats> {
 
 async function main(): Promise<void> {
   console.log("");
-  console.log("============================================");
-  console.log(" WELI - MIGRACIÓN DE DATOS CIFRADOS");
-  console.log("============================================");
+  console.log(
+    "============================================"
+  );
+  console.log(
+    " WELI - MIGRACIÓN DE DATOS CIFRADOS"
+  );
+  console.log(
+    "============================================"
+  );
   console.log("");
 
   /*
@@ -422,7 +752,9 @@ async function main(): Promise<void> {
    */
   validateCryptoConfiguration();
 
-  console.log("✅ Configuración criptográfica válida.");
+  console.log(
+    "✅ Configuración criptográfica válida."
+  );
 
   /*
    * Confirmamos que cifrado/descifrado e índices funcionan
@@ -430,31 +762,57 @@ async function main(): Promise<void> {
    */
   cryptoSelfTest();
 
-  console.log("✅ Self-test criptográfico correcto.");
+  console.log(
+    "✅ Self-test criptográfico correcto."
+  );
 
-  console.log("🔎 Validando registros existentes...");
+  console.log(
+    "🔎 Validando registros existentes..."
+  );
 
-  const stats = await migrate();
-
-  console.log("");
-  console.log("============================================");
-  console.log(" MIGRACIÓN FINALIZADA");
-  console.log("============================================");
-
-  console.log(`Registros revisados:        ${stats.total}`);
-
-  console.log(`Registros migrados:         ${stats.updated}`);
-
-  console.log(`Ya migrados previamente:    ${stats.alreadyMigrated}`);
-
-  console.log(`Sin datos para proteger:     ${stats.withoutSensitiveData}`);
+  const stats =
+    await migrate();
 
   console.log("");
-  console.log("✅ No se modificaron ni eliminaron las columnas originales.");
+  console.log(
+    "============================================"
+  );
+  console.log(
+    " MIGRACIÓN FINALIZADA"
+  );
+  console.log(
+    "============================================"
+  );
 
-  console.log("✅ No se imprimieron datos personales ni claves.");
+  console.log(
+    `Registros revisados:        ${stats.total}`
+  );
 
-  console.log("✅ Los datos cifrados quedaron en las columnas paralelas.");
+  console.log(
+    `Registros migrados:         ${stats.updated}`
+  );
+
+  console.log(
+    `Ya migrados previamente:    ${stats.alreadyMigrated}`
+  );
+
+  console.log(
+    `Sin datos para proteger:     ${stats.withoutSensitiveData}`
+  );
+
+  console.log("");
+
+  console.log(
+    "✅ No se modificaron ni eliminaron las columnas originales."
+  );
+
+  console.log(
+    "✅ No se imprimieron datos personales ni claves."
+  );
+
+  console.log(
+    "✅ Los datos cifrados quedaron en las columnas paralelas."
+  );
 
   console.log("");
 }
@@ -466,38 +824,59 @@ async function main(): Promise<void> {
 main()
   .catch((error) => {
     console.error("");
-    console.error("============================================");
-    console.error(" MIGRACIÓN ABORTADA");
-    console.error("============================================");
+
+    console.error(
+      "============================================"
+    );
+
+    console.error(
+      " MIGRACIÓN ABORTADA"
+    );
+
+    console.error(
+      "============================================"
+    );
 
     /*
      * No imprimimos objetos completos porque eventualmente
      * podrían incorporar parámetros o información sensible.
      */
-    if (error instanceof Error) {
-      console.error(error.message);
+    if (
+      error instanceof Error
+    ) {
+      console.error(
+        error.message
+      );
     } else {
-      console.error("Se produjo un error desconocido.");
+      console.error(
+        "Se produjo un error desconocido."
+      );
     }
 
     console.error("");
-    console.error("❌ Si comenzó una transacción, WELI ejecutó ROLLBACK.");
+
+    console.error(
+      "❌ Si comenzó una transacción, WELI ejecutó ROLLBACK."
+    );
 
     process.exitCode = 1;
   })
-  .finally(async () => {
-    /*
-     * El script es un proceso independiente.
-     * Cerramos el pool cuando termina.
-     */
-    try {
-      const db = getDb();
-
-      await db.end();
-    } catch {
+  .finally(
+    async () => {
       /*
-       * Si la DB nunca alcanzó a inicializarse,
-       * no existe pool que cerrar.
+       * El script es un proceso independiente.
+       * Cerramos el pool cuando termina.
        */
+      try {
+        const db =
+          getDb();
+
+        await db.end();
+      } catch {
+        /*
+         * Si la DB nunca alcanzó a inicializarse,
+         * no existe pool que cerrar.
+         */
+      }
     }
-  });
+  );

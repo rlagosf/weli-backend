@@ -237,10 +237,10 @@ function buildMigrationUpdate(
   row: UsuarioMigrationRow
 ): {
   assignments: string[];
-  values: unknown[];
+  values: any[];
 } {
   const assignments: string[] = [];
-  const values: unknown[] = [];
+  const values: any[] = [];
 
   /* -------------------------------------------------------
      NOMBRE USUARIO
