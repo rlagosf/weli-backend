@@ -98,7 +98,7 @@ async function bootstrap() {
   const allowedHeaders = Array.from(new Set([...BASE_ALLOWED_HEADERS, ...envAllowed]));
 
   await app.register(cors, {
-    origin: CONFIG.NODE_ENV === "production" ? CONFIG.CORS_ORIGIN : true,
+    origin: CONFIG.NODE_ENV === "production" ? CONFIG.CORS_ORIGINS : true,
 
     credentials: true,
 
