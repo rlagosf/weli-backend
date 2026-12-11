@@ -443,22 +443,104 @@ function normalizeAcademiaNameForIndex(value: string): string {
  * - mantiene fallback legacy por compatibilidad;
  * - nunca expone ciphertext ni blind indexes.
  */
+type AcademiaLegacyColumns = {
+  nombre: boolean;
+  rut_academia: boolean;
+  direccion: boolean;
+  email: boolean;
+};
+
+let academiaLegacyColumnsCache: AcademiaLegacyColumns | null = null;
+
+async function getAcademiaLegacyColumns(): Promise<AcademiaLegacyColumns> {
+  if (academiaLegacyColumnsCache) {
+    return academiaLegacyColumnsCache;
+  }
+
+  const [rows]: any = await db.query(
+    `
+      SELECT COLUMN_NAME
+      FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'academias'
+        AND COLUMN_NAME IN ('nombre', 'rut_academia', 'direccion', 'email')
+    `
+  );
+
+  const names = new Set<string>(
+    (Array.isArray(rows) ? rows : []).map((row: any) => String(row.COLUMN_NAME ?? row.column_name ?? ""))
+  );
+
+  academiaLegacyColumnsCache = {
+    nombre: names.has("nombre"),
+    rut_academia: names.has("rut_academia"),
+    direccion: names.has("direccion"),
+    email: names.has("email"),
+  };
+
+  return academiaLegacyColumnsCache;
+}
+
+function legacyAcademiaSelect(columns: AcademiaLegacyColumns): string {
+  return [
+    columns.nombre ? "a.nombre AS legacy_nombre" : "NULL AS legacy_nombre",
+    columns.rut_academia ? "a.rut_academia AS legacy_rut_academia" : "NULL AS legacy_rut_academia",
+    columns.direccion ? "a.direccion AS legacy_direccion" : "NULL AS legacy_direccion",
+    columns.email ? "a.email AS legacy_email" : "NULL AS legacy_email",
+  ].join(",\n              ");
+}
+
+function safeDecryptNullable(encrypted: unknown, fallback: unknown): string | null {
+  if (encrypted === null || encrypted === undefined || String(encrypted).trim() === "") {
+    return fallback === null || fallback === undefined ? null : String(fallback);
+  }
+
+  try {
+    return decryptNullable(String(encrypted)) ?? (fallback == null ? null : String(fallback));
+  } catch {
+    return fallback === null || fallback === undefined ? null : String(fallback);
+  }
+}
+
+function safeDecryptRut(encrypted: unknown, fallback: unknown): number | null {
+  if (encrypted === null || encrypted === undefined || String(encrypted).trim() === "") {
+    const fallbackNumber = Number(fallback);
+    return Number.isFinite(fallbackNumber) && fallbackNumber > 0 ? fallbackNumber : null;
+  }
+
+  try {
+    const rut = decryptRut(String(encrypted));
+    const value = Number(rut);
+
+    return Number.isFinite(value) && value > 0
+      ? value
+      : Number.isFinite(Number(fallback)) && Number(fallback) > 0
+        ? Number(fallback)
+        : null;
+  } catch {
+    const fallbackNumber = Number(fallback);
+    return Number.isFinite(fallbackNumber) && fallbackNumber > 0 ? fallbackNumber : null;
+  }
+}
+
+/**
+ * Convierte una fila de academias a su contrato público.
+ *
+ * Compatibilidad de recuperación:
+ * - intenta descifrar primero;
+ * - si el ciphertext histórico ya no puede descifrarse,
+ *   utiliza la columna legacy solamente si todavía existe;
+ * - nunca expone ciphertext ni blind indexes.
+ */
 function normalizeAcademiaOut(row: any) {
   if (!row) return null;
 
   const out: Record<string, any> = { ...row };
 
-  out.nombre = row.nombre_enc ? decryptNullable(row.nombre_enc) : null;
-
-  if (row.rut_academia_enc) {
-    const rut = decryptRut(row.rut_academia_enc);
-    out.rut_academia = rut ? Number(rut) : null;
-  } else {
-    out.rut_academia = null;
-  }
-
-  out.direccion = row.direccion_enc ? decryptNullable(row.direccion_enc) : null;
-  out.email = row.email_enc ? decryptNullable(row.email_enc) : null;
+  out.nombre = safeDecryptNullable(row.nombre_enc, row.legacy_nombre);
+  out.rut_academia = safeDecryptRut(row.rut_academia_enc, row.legacy_rut_academia);
+  out.direccion = safeDecryptNullable(row.direccion_enc, row.legacy_direccion);
+  out.email = safeDecryptNullable(row.email_enc, row.legacy_email);
 
   delete out.nombre_enc;
   delete out.nombre_idx;
@@ -466,6 +548,11 @@ function normalizeAcademiaOut(row: any) {
   delete out.rut_academia_idx;
   delete out.direccion_enc;
   delete out.email_enc;
+
+  delete out.legacy_nombre;
+  delete out.legacy_rut_academia;
+  delete out.legacy_direccion;
+  delete out.legacy_email;
 
   return out;
 }
@@ -1226,6 +1313,9 @@ export default async function academias(app: FastifyInstance) {
 
         const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
+        const legacyColumns = await getAcademiaLegacyColumns();
+        const legacySelect = legacyAcademiaSelect(legacyColumns);
+
         /* ---------------------------------------------------
          LISTADO
 
@@ -1246,6 +1336,8 @@ export default async function academias(app: FastifyInstance) {
             SELECT
 
               a.id,
+
+              ${legacySelect},
 
               a.nombre_enc,
               a.nombre_idx,
@@ -1448,12 +1540,17 @@ export default async function academias(app: FastifyInstance) {
 
         ----------------------------- */
 
+        const legacyColumns = await getAcademiaLegacyColumns();
+        const legacySelect = legacyAcademiaSelect(legacyColumns);
+
         const [academiaRows]: any = await db.query(
           `
 
               SELECT
 
                 a.id,
+
+                ${legacySelect},
 
                 a.nombre_enc,
                 a.nombre_idx,
